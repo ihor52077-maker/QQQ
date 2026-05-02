@@ -1,0 +1,4 @@
+PORT=3000
+INFURA_KEY=ваш_ключ_infura
+TOR_HOST=127.0.0.1
+TOR_PORT=9050

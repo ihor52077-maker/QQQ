@@ -1,0 +1,258 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Crypto Email Scanner</title>
+    <script src="https://cdn.socket.io/4.5.0/socket.io.min.js"></script>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, #1a1a2e 0%, #16213e 100%);
+            color: #eee;
+            min-height: 100vh;
+            padding: 20px;
+        }
+        .container { max-width: 1200px; margin: 0 auto; }
+        h1 { text-align: center; margin-bottom: 30px; color: #00d4ff; }
+        .card {
+            background: rgba(255,255,255,0.1);
+            border-radius: 15px;
+            padding: 25px;
+            margin-bottom: 20px;
+            backdrop-filter: blur(10px);
+            border: 1px solid rgba(255,255,255,0.2);
+        }
+        .form-group { margin-bottom: 15px; }
+        label { display: block; margin-bottom: 5px; font-weight: bold; }
+        input, select {
+            width: 100%;
+            padding: 12px;
+            border-radius: 8px;
+            border: none;
+            background: rgba(255,255,255,0.2);
+            color: #fff;
+            font-size: 14px;
+        }
+        input::placeholder { color: rgba(255,255,255,0.5); }
+        button {
+            background: linear-gradient(90deg, #00d4ff, #090979);
+            color: white;
+            border: none;
+            padding: 12px 30px;
+            border-radius: 8px;
+            cursor: pointer;
+            font-size: 16px;
+            font-weight: bold;
+            transition: transform 0.2s;
+        }
+        button:hover { transform: scale(1.02); }
+        button:disabled { opacity: 0.5; cursor: not-allowed; }
+        .progress-bar {
+            width: 100%;
+            height: 20px;
+            background: rgba(255,255,255,0.2);
+            border-radius: 10px;
+            overflow: hidden;
+            margin: 15px 0;
+        }
+        .progress-fill {
+            width: 0%;
+            height: 100%;
+            background: linear-gradient(90deg, #00d4ff, #00ff88);
+            transition: width 0.3s;
+        }
+        .status {
+            padding: 10px;
+            border-radius: 8px;
+            margin: 10px 0;
+        }
+        .status.info { background: #2196f3; }
+        .status.success { background: #4caf50; }
+        .status.error { background: #f44336; }
+        .wallets-table {
+            width: 100%;
+            border-collapse: collapse;
+        }
+        .wallets-table th, .wallets-table td {
+            padding: 12px;
+            text-align: left;
+            border-bottom: 1px solid rgba(255,255,255,0.1);
+        }
+        .wallets-table th { background: rgba(0,212,255,0.3); }
+        .address { font-family: monospace; font-size: 12px; }
+        .balance-positive { color: #00ff88; font-weight: bold; }
+        .stats {
+            display: flex;
+            gap: 20px;
+            margin-bottom: 20px;
+        }
+        .stat-card {
+            background: rgba(0,0,0,0.5);
+            padding: 15px;
+            border-radius: 10px;
+            flex: 1;
+            text-align: center;
+        }
+        .stat-value { font-size: 28px; font-weight: bold; color: #00d4ff; }
+        .stat-label { font-size: 12px; opacity: 0.7; }
+        .toggle-switch {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            margin: 15px 0;
+        }
+        .toggle-switch input { width: auto; }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>🔐 Crypto Email Scanner</h1>
+        
+        <div class="card">
+            <h3>📧 Подключение к почте</h3>
+            <div class="form-group">
+                <label>Email</label>
+                <input type="email" id="email" placeholder="your@email.com">
+            </div>
+            <div class="form-group">
+                <label>Пароль (или App Password)</label>
+                <input type="password" id="password" placeholder="********">
+            </div>
+            <div class="form-group">
+                <label>IMAP сервер (опционально)</label>
+                <input type="text" id="imapHost" placeholder="imap.gmail.com">
+            </div>
+            <div class="toggle-switch">
+                <input type="checkbox" id="useTor">
+                <label>🌐 Использовать TOR (обход блокировок)</label>
+            </div>
+            <button id="startBtn">🚀 Начать сканирование</button>
+        </div>
+        
+        <div id="scanProgress" style="display:none;" class="card">
+            <h3>📊 Прогресс сканирования</h3>
+            <div class="progress-bar">
+                <div class="progress-fill" id="progressFill"></div>
+            </div>
+            <div id="statusMessage" class="status info"></div>
+        </div>
+        
+        <div class="card">
+            <h3>📈 Статистика</h3>
+            <div class="stats">
+                <div class="stat-card">
+                    <div class="stat-value" id="totalWallets">0</div>
+                    <div class="stat-label">Найдено кошельков</div>
+                </div>
+                <div class="stat-card">
+                    <div class="stat-value" id="totalValue">$0</div>
+                    <div class="stat-label">Общая сумма</div>
+                </div>
+                <div class="stat-card">
+                    <div class="stat-value" id="avgValue">$0</div>
+                    <div class="stat-label">Средний баланс</div>
+                </div>
+            </div>
+        </div>
+        
+        <div class="card">
+            <h3>💰 Найденные кошельки</h3>
+            <div style="overflow-x: auto;">
+                <table class="wallets-table" id="walletsTable">
+                    <thead>
+                        <tr><th>Валюта</th><th>Адрес</th><th>Баланс</th><th>USD</th><th>Дата</th></tr>
+                    </thead>
+                    <tbody id="walletsBody">
+                        <tr><td colspan="5" style="text-align:center;">Нет данных</td></tr>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+    
+    <script>
+        const socket = io();
+        
+        async function loadStats() {
+            try {
+                const res = await fetch('/api/stats');
+                const data = await res.json();
+                if (data.success) {
+                    document.getElementById('totalWallets').textContent = data.stats.totalWallets;
+                    document.getElementById('totalValue').textContent = '$' + data.stats.totalValueUsd.toFixed(2);
+                    document.getElementById('avgValue').textContent = '$' + data.stats.avgValueUsd.toFixed(2);
+                }
+            } catch(e) { console.error(e); }
+        }
+        
+        async function loadWallets() {
+            try {
+                const res = await fetch('/api/wallets');
+                const data = await res.json();
+                if (data.success && data.wallets.length > 0) {
+                    const tbody = document.getElementById('walletsBody');
+                    tbody.innerHTML = '';
+                    for (const w of data.wallets) {
+                        const row = tbody.insertRow();
+                        row.insertCell(0).textContent = w.currency;
+                        row.insertCell(1).innerHTML = `<span class="address">${w.address.slice(0,10)}...${w.address.slice(-8)}</span>`;
+                        row.insertCell(2).innerHTML = `<span class="balance-positive">${parseFloat(w.balance).toFixed(6)}</span>`;
+                        row.insertCell(3).innerHTML = `<span class="balance-positive">$${parseFloat(w.usd_value).toFixed(2)}</span>`;
+                        row.insertCell(4).textContent = new Date(w.found_at).toLocaleString();
+                    }
+                }
+            } catch(e) { console.error(e); }
+        }
+        
+        document.getElementById('startBtn').addEventListener('click', () => {
+            const email = document.getElementById('email').value;
+            const password = document.getElementById('password').value;
+            const imapHost = document.getElementById('imapHost').value;
+            const useTor = document.getElementById('useTor').checked;
+            
+            if (!email || !password) {
+                alert('Введите email и пароль');
+                return;
+            }
+            
+            document.getElementById('startBtn').disabled = true;
+            document.getElementById('scanProgress').style.display = 'block';
+            document.getElementById('progressFill').style.width = '0%';
+            document.getElementById('statusMessage').className = 'status info';
+            document.getElementById('statusMessage').textContent = 'Подключение...';
+            
+            socket.emit('startScan', { email, password, imapHost, useTor });
+        });
+        
+        socket.on('scanStatus', (data) => {
+            document.getElementById('statusMessage').textContent = data.message;
+        });
+        
+        socket.on('scanProgress', (data) => {
+            const percent = (data.current / data.total) * 100;
+            document.getElementById('progressFill').style.width = percent + '%';
+            document.getElementById('statusMessage').textContent = `Сканирование: ${data.current}/${data.total} писем`;
+        });
+        
+        socket.on('scanComplete', (data) => {
+            document.getElementById('statusMessage').className = 'status success';
+            document.getElementById('statusMessage').textContent = data.message;
+            document.getElementById('startBtn').disabled = false;
+            loadStats();
+            loadWallets();
+        });
+        
+        socket.on('scanError', (data) => {
+            document.getElementById('statusMessage').className = 'status error';
+            document.getElementById('statusMessage').textContent = 'Ошибка: ' + data.message;
+            document.getElementById('startBtn').disabled = false;
+        });
+        
+        loadStats();
+        loadWallets();
+        setInterval(loadStats, 5000);
+    </script>
+</body>
+</html>

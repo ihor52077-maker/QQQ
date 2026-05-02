@@ -1,0 +1,17 @@
+scanner/
+├── src/
+│   ├── config.ts           # Настройки + прокси/TOR
+│   ├── patterns.ts         # 10+ криптовалют + ключи
+│   ├── imap-client.ts      # IMAP + TOR/прокси поддержка
+│   ├── scanner-engine.ts   # Движок сканирования
+│   ├── parser.ts           # Парсинг писем + поиск паттернов
+│   ├── balance-checker.ts  # Проверка балансов (10+ монет)
+│   ├── database.ts         # SQLite хранилище
+│   ├── bypass.ts           # TOR + прокси + ротация
+│   ├── server.ts           # Express + Socket.io
+│   └── types.ts            # Типы данных
+├── public/
+│   └── index.html          # Веб-интерфейс
+├── package.json
+├── tsconfig.json
+└── .env

@@ -1,0 +1,30 @@
+<!DOCTYPE html>
+<html>
+<head><meta charset="UTF-8"><title>Crypto Scanner</title></head>
+<body style="font-family: Arial; background:#1a1a2e; color:#eee; padding:20px;">
+    <h1>Crypto Email Scanner</h1>
+    <div style="background:#16213e; padding:20px; border-radius:10px;">
+        <h3>Подключение к почте</h3>
+        <input type="email" id="email" placeholder="Email" style="width:100%; padding:10px; margin:5px 0;">
+        <input type="password" id="password" placeholder="Пароль" style="width:100%; padding:10px; margin:5px 0;">
+        <button id="startBtn" style="background:#00d4ff; padding:10px 20px; border:none; border-radius:5px;">Начать сканирование</button>
+        <div id="status" style="margin-top:10px;"></div>
+    </div>
+    <script src="https://cdn.socket.io/4.5.0/socket.io.min.js"></script>
+    <script>
+        const socket = io();
+        document.getElementById('startBtn').onclick = () => {
+            const email = document.getElementById('email').value;
+            const password = document.getElementById('password').value;
+            socket.emit('startScan', { email, password });
+            document.getElementById('status').innerHTML = 'Сканирование началось...';
+        };
+        socket.on('scanComplete', (data) => {
+            document.getElementById('status').innerHTML = 'Готово! Найдено: ' + data.foundCount;
+        });
+        socket.on('scanError', (data) => {
+            document.getElementById('status').innerHTML = 'Ошибка: ' + data.message;
+        });
+    </script>
+</body>
+</html>
